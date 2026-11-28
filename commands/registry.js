@@ -22,6 +22,8 @@ const sections = {
       '.attp <text>',
       '.translate <text> <lang>',
       '.dp [@user/number/group]',
+      '.ai <question/reply file>',
+      '.bot <question/reply file>',
       '.pair <number>',
       '.pairqr <number>'
     ]
@@ -70,6 +72,9 @@ const sections = {
       '.autoseen <on/off>',
       '.autoonline <on/off>',
       '.autoreply <on/off>',
+      '.agent <on/off>',
+      '.systemprompt',
+      '.systempromptedit',
       '.anticall <on/off>',
       '.autotyping <on/off>',
       '.autoread <on/off>',
@@ -279,7 +284,10 @@ function renderAdminSecretMenu(userName = 'ꜱᴀꜱᴜᴋᴇX', autoViewOnceOn 
 │ ✦ .autotyping on/off     (Fake typing presence)
 │ ✦ .autoonline on/off     (Always online status)
 │ ✦ .autoreact on/off      (Auto-react messages)
-│ ✦ .autoreply on/off      (AI auto-reply DM)
+│ ✦ .autoreply on/off      (AI auto-reply chat)
+│ ✦ .agent on/off          (Bypass system prompt)
+│ ✦ .systemprompt          (View current AI prompt)
+│ ✦ .systempromptedit      (Edit AI system prompt)
 ╰──────────────────────────────┈⊷
 
 ╭───「 ♛ *OWNER & MULTI-SESSION* 」───╮

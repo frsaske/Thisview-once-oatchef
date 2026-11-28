@@ -1,6 +1,8 @@
 {
-  "autoreact": true,
+  "autoreact": false,
   "autoseen": false,
-  "autoonline": false,
-  "autoreply": false
+  "autoonline": true,
+  "autoreply": false,
+  "agentMode": false,
+  "systemPrompt": null
 }

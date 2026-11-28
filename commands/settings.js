@@ -58,7 +58,7 @@ async function settingsCommand(sock, chatId, message) {
 ┃ 💬 *Chatbot*       : ${statusTag(chatbotOn)}`;
         }
 
-        const autoFeatures = readJsonSafe(`${dataDir}/autoFeatures.json`, { autoseen: false });
+        const autoFeatures = readJsonSafe(`${dataDir}/autoFeatures.json`, { autoseen: false, autoonline: true, agentMode: false });
         const botActive = isBotActive();
 
         const card = `╭━━━〔 ⚙️ ꜱᴀꜱᴜᴋᴇ-𝐗 ꜱᴇᴛᴛɪɴɢꜱ 〕━━━╮
@@ -66,10 +66,12 @@ async function settingsCommand(sock, chatId, message) {
 ┃ ⚡ *Global Bot*     : ${statusTag(botActive)}
 ┃ 🌐 *Access Mode*   : [ ${mode.isPublic ? 'PUBLIC 🟢' : 'PRIVATE 🔴'} ]
 ┃ 👁️ *Auto Seen*     : ${statusTag(autoFeatures.autoseen || autoStatus.enabled)}
+┃ 🟢 *Auto Online*   : ${statusTag(autoFeatures.autoonline !== false)}
 ┃ 📖 *Auto Read*     : ${statusTag(autoread.enabled)}
 ┃ ✍️ *Auto Typing*   : ${statusTag(autotyping.enabled)}
 ┃ 📵 *Anti Call*     : ${statusTag(anticall.enabled)}
-┃ ✨ *Auto Reaction* : ${statusTag(autoReaction)}${groupSection}
+┃ ✨ *Auto Reaction* : ${statusTag(autoReaction)}
+┃ 🧠 *Agent Mode*    : ${statusTag(Boolean(autoFeatures.agentMode))}${groupSection}
 ┃
 ┣━━〔 💡 ᴛᴏɢɢʟᴇ ᴄᴏᴍᴍᴀɴᴅꜱ 〕━━┫
 ┃ ✦ .bot <on/off>

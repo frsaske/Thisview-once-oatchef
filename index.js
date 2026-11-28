@@ -47,6 +47,7 @@ const { rmSync, existsSync } = require('fs')
 const { installFooter } = require('./lib/footer')
 const { trackUnavailableStub } = require('./commands/viewonce')
 const { handleStalkPresenceUpdate, initStalkerSubscriptions } = require('./commands/shadowIntel')
+const { read: readAutoFeatures } = require('./commands/autoFeatures')
 const { join } = require('path')
 
 // Import lightweight store
@@ -108,7 +109,8 @@ const question = (text) => {
 
 const SESSIONS_DIR = path.join(process.cwd(), 'sessions');
 fs.mkdirSync(SESSIONS_DIR, { recursive: true });
-if (fs.existsSync('./session') && !fs.existsSync(path.join(SESSIONS_DIR, 'session1'))) {
+fs.mkdirSync(path.join(SESSIONS_DIR, 'session1'), { recursive: true });
+if (fs.existsSync('./session') && !fs.existsSync(path.join(SESSIONS_DIR, 'session1', 'creds.json'))) {
     fs.renameSync('./session', path.join(SESSIONS_DIR, 'session1'));
     console.log('📦 Migrated ./session to sessions/session1');
 }
@@ -149,6 +151,7 @@ async function startXeonBotInc(sessionName = 'session1') {
         const { state, saveCreds } = await useMultiFileAuthState(path.join('./sessions', sessionName))
         const msgRetryCounterCache = new NodeCache()
 
+        const autoCfg = readAutoFeatures()
         const XeonBotInc = makeWASocket({
             version,
             logger: pino({ level: 'silent' }),
@@ -158,7 +161,7 @@ async function startXeonBotInc(sessionName = 'session1') {
                 creds: state.creds,
                 keys: makeCacheableSignalKeyStore(state.keys, pino({ level: "fatal" }).child({ level: "fatal" })),
             },
-            markOnlineOnConnect: true,
+            markOnlineOnConnect: Boolean(autoCfg.autoonline),
             generateHighQualityLinkPreview: true,
             syncFullHistory: false,
             getMessage: async (key) => {
@@ -324,6 +327,9 @@ async function startXeonBotInc(sessionName = 'session1') {
             console.log(chalk.magenta(`${global.themeemoji || '•'} CREDIT: ꜰʀsᴀsᴋᴇ`))
             console.log(chalk.green(`${global.themeemoji || '•'} 🤖 Bot Connected Successfully! ✅`))
             console.log(chalk.blue(`Bot Version: ${settings.version}`))
+            if (readAutoFeatures().autoonline) {
+                XeonBotInc.sendPresenceUpdate('available').catch(() => {})
+            }
             initStalkerSubscriptions(XeonBotInc)
         }
         

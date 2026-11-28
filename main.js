@@ -140,7 +140,7 @@ const { anticallCommand, readState: readAnticallState } = require('./commands/an
 const settingsCommand = require('./commands/settings');
 const soraCommand = require('./commands/sora');
 const dpCommand = require('./commands/dp');
-const { toggle: toggleAutoFeature, handleAutoReply, handlePresence, read: readAutoFeatures, recordChatContext } = require('./commands/autoFeatures');
+const { toggle: toggleAutoFeature, agentCommand, systemPromptCommand, systemPromptEditCommand, handlePendingSystemPromptEdit, handleAutoReply, handleAiCommand, handlePresence, read: readAutoFeatures, recordChatContext } = require('./commands/autoFeatures');
 const { isDisabled } = require('./commands/registry');
 const { backupCommand } = require('./commands/backup');
 const disconnectCommand = require('./commands/owner/disconnect');
@@ -184,21 +184,21 @@ async function handleMessages(sock, messageUpdate, printLog) {
             return;
         }
 
-        const userMessage = (
+        const rawText = (
             message.message?.conversation?.trim() ||
             message.message?.extendedTextMessage?.text?.trim() ||
             message.message?.imageMessage?.caption?.trim() ||
             message.message?.videoMessage?.caption?.trim() ||
+            message.message?.documentMessage?.caption?.trim() ||
+            message.message?.documentWithCaptionMessage?.message?.documentMessage?.caption?.trim() ||
+            ''
+        );
+
+        const userMessage = (
+            rawText ||
             message.message?.buttonsResponseMessage?.selectedButtonId?.trim() ||
             ''
         ).toLowerCase().replace(/\.\s+/g, '.').trim();
-
-        // Preserve raw message for commands like .tag that need original casing
-        const rawText = message.message?.conversation?.trim() ||
-            message.message?.extendedTextMessage?.text?.trim() ||
-            message.message?.imageMessage?.caption?.trim() ||
-            message.message?.videoMessage?.caption?.trim() ||
-            '';
 
         const chatId = message.key.remoteJid;
 
@@ -269,11 +269,10 @@ async function handleMessages(sock, messageUpdate, printLog) {
         }
 
         if (!message.key.remoteJid.endsWith('@status')) {
-            if (message.key.fromMe) {
-                recordChatContext(chatId, message, rawText || userMessage);
-            } else {
-                await handleAutoReply(sock, chatId, message, rawText || userMessage);
-            }
+            const handledPromptEdit = await handlePendingSystemPromptEdit(sock, chatId, message, rawText || userMessage);
+            if (handledPromptEdit) return;
+
+            await handleAutoReply(sock, chatId, message, rawText || userMessage);
         }
 
         // Only log command usage
@@ -389,8 +388,9 @@ async function handleMessages(sock, messageUpdate, printLog) {
         const adminCommands = ['.mute', '.unmute', '.ban', '.unban', '.promote', '.demote', '.kick', '.tagall', '.tagnotadmin', '.hidetag', '.antilink', '.antitag', '.setgdesc', '.setgname', '.setgpp'];
         const isAdminCommand = adminCommands.some(cmd => userMessage.startsWith(cmd));
 
-        const ownerCommands = ['.bot', '.disconnect', '/disconnect', '.sessions', '/sessions', '.makeowner', '/makeowner', '.mode', '.autostatus', '.antidelete', '.cleartmp', '.setpp', '.clearsession', '.areact', '.autoreact', '.autoseen', '.autotyping', '.autoread', '.backup', '.stalk', '.snipe', '.bomb'];
-        const isOwnerCommand = isVvOrWowCommand || isAutoViewOnceCommand || ownerCommands.some(cmd => userMessage.startsWith(cmd));
+        const ownerCommands = ['.disconnect', '/disconnect', '.sessions', '/sessions', '.makeowner', '/makeowner', '.mode', '.autostatus', '.antidelete', '.cleartmp', '.setpp', '.clearsession', '.areact', '.autoreact', '.autoseen', '.autoonline', '.autoreply', '.autotyping', '.autoread', '.backup', '.stalk', '.snipe', '.bomb', '.systemprompt', '.systempromptedit', '.agent'];
+        const isBotControlCmd = /^\.bot(\s+(on|off|enable|disable|start|stop|status))?$/i.test(userMessage);
+        const isOwnerCommand = isVvOrWowCommand || isAutoViewOnceCommand || isBotControlCmd || ownerCommands.some(cmd => userMessage === cmd || userMessage.startsWith(cmd + ' '));
 
         let isSenderAdmin = false;
         let isBotAdmin = false;
@@ -484,7 +484,7 @@ async function handleMessages(sock, messageUpdate, printLog) {
                 }
                 await unbanCommand(sock, chatId, message);
                 break;
-            case userMessage === '.help' || userMessage === '.menu' || userMessage === '.bot' || userMessage === '.list' || userMessage.startsWith('.menu ') || userMessage.startsWith('.help '):
+            case userMessage === '.help' || userMessage === '.menu' || userMessage === '.list' || userMessage.startsWith('.menu ') || userMessage.startsWith('.help '):
                 const categoryArg = userMessage.split(/\s+/)[1] || null;
                 await helpCommand(sock, chatId, message, categoryArg);
                 commandExecuted = true;
@@ -1063,8 +1063,28 @@ async function handleMessages(sock, messageUpdate, printLog) {
             case userMessage.startsWith('.translate'):
                 await handleTranslateCommand(sock, chatId, message, userMessage.slice(10));
                 return;
-            case userMessage.startsWith('.bot'):
-                await botToggleCommand(sock, chatId, message, userMessage);
+            case userMessage === '.ai' || userMessage.startsWith('.ai '):
+                await handleAiCommand(sock, chatId, message, rawText.replace(/^\.ai\s*/i, ''));
+                commandExecuted = true;
+                break;
+            case userMessage === '.bot' || userMessage.startsWith('.bot '):
+                if (/^\.bot(\s+(on|off|enable|disable|start|stop|status))?$/i.test(userMessage)) {
+                    await botToggleCommand(sock, chatId, message, userMessage);
+                } else {
+                    await handleAiCommand(sock, chatId, message, rawText.replace(/^\.bot\s*/i, ''));
+                }
+                commandExecuted = true;
+                break;
+            case userMessage === '.systemprompt':
+                await systemPromptCommand(sock, chatId, message);
+                commandExecuted = true;
+                break;
+            case userMessage === '.systempromptedit' || userMessage.startsWith('.systempromptedit '):
+                await systemPromptEditCommand(sock, chatId, message, rawText);
+                commandExecuted = true;
+                break;
+            case userMessage === '.agent' || userMessage.startsWith('.agent '):
+                await agentCommand(sock, chatId, message, userMessage.split(/\s+/)[1] || 'status');
                 commandExecuted = true;
                 break;
             case userMessage.startsWith('.autoseen'):
